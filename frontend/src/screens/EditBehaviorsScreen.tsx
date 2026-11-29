@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { View, ScrollView, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { apiService } from '../services/api';
 import { Behavior } from '../types';
 
@@ -7,6 +7,14 @@ export default function EditBehaviorsScreen({ route, navigation }: any) {
   const { studentId } = route.params;
   const [behaviors, setBehaviors] = useState<Behavior[]>([]);
   const [form, setForm] = useState({ name: '', code: '', description: '', color: '#4A90E2' });
+  const [presets, setPresets] = useState<({name: string, code: string, description: string, color: string})[]>([
+    {name: 'Aggression', code: 'A', description: 'Physical Violence, Yelling, and/or Throwing Objects', color: '#ca0404'},
+    {name: 'Depression', code: 'D', description: 'Chronic Sadness or Feeling Very Down', color: '#0000ff'},
+    {name: 'Eloping', code: 'E', description: 'Wandering Away from Designated Area or Seating', color: '#804a30'},
+    {name: 'Disruptive', code: 'R', description: 'Making Noises and Causing General Disruption', color: '#000000'},
+    {name: 'Unwanted Contact', code: 'U', description: 'Not Keeping Their Hands to Themselves', color: '#006600'},
+    {name: 'Anxiety', code: 'X', description: 'Fidgeting, Sweating, or Any Other Displays of Anxiety', color: '#999900'},
+  ]);
 
   useEffect(() => {
     loadBehaviors();
@@ -30,6 +38,11 @@ export default function EditBehaviorsScreen({ route, navigation }: any) {
     loadBehaviors();
   };
 
+  const addPreset = async (preset: any) => {
+    await apiService.addOrUpdateBehavior({...preset, studentId: studentId, userId: 'u1' });
+    loadBehaviors();
+  };
+
   return (
     <View style={styles.wrap}>
       <Text style={styles.title}>Add Behaviors</Text>
@@ -37,7 +50,27 @@ export default function EditBehaviorsScreen({ route, navigation }: any) {
       <TextInput style={styles.input} placeholder="Code" placeholderTextColor="#a4b0be" value={form.code} onChangeText={t => setForm({...form, code: t})} />
       <TextInput style={styles.input} placeholder="Description" placeholderTextColor="#a4b0be" value={form.description} onChangeText={t => setForm({...form, description: t})} />
       
-      <TouchableOpacity style={styles.save} onPress={handleAddOrUpdate}><Text style={styles.saveTxt}>Save Changes</Text></TouchableOpacity>
+      <TouchableOpacity style={styles.save} onPress={handleAddOrUpdate}><Text style={styles.saveTxt}>+ Add Behavior</Text></TouchableOpacity>
+
+      <View style={[{backgroundColor: '#aaaaaa', padding: 25, margin: 25, borderRadius: 12}]}>
+        <Text style={[{color: '#ffffff', fontSize: 24, fontWeight: 'bold', justifyContent: 'center', alignSelf: 'center'}]}>Behavior Presets</Text>
+
+        <ScrollView style={[{height: '100%', maxHeight: 180, marginVertical: 15}]}>
+          <View style={styles.presetList}>
+            {presets.map((item) => (
+              <TouchableOpacity
+                style={[styles.tile, {backgroundColor: item.color}]}
+                onPress={() => addPreset(item)}
+              >
+              
+              <Text style={styles.tileCode}>[{item.code}]</Text>
+              <Text style={styles.tileName}>{item.name}</Text>
+              <Text style={styles.tileDesc}>({item.description})</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </ScrollView>
+      </View>
 
       <FlatList
         data={behaviors}
@@ -67,5 +100,10 @@ const styles = StyleSheet.create({
   saveTxt: { color: '#fff', fontWeight: 'bold' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, borderBottomWidth: 1, borderBottomColor: '#f1f2f6' },
   del: { backgroundColor: '#ff4757', padding: 8, borderRadius: 4 },
-  delTxt: { color: '#fff', fontSize: 12, fontWeight: 'bold' }
+  delTxt: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
+  tile: { width: '48%', height: 90, borderRadius: 12, padding: 10, justifyContent: 'center', alignItems: 'center', marginVertical: 5, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 3, elevation: 2 },
+  tileCode: { fontSize: 24, fontWeight: 'bold', color: '#fff' },
+  tileName: { fontSize: 12, fontWeight: '600', color: '#fff', textAlign: 'center' },
+  tileDesc: { fontSize: 12, fontWeight: '600', color: '#fff', textAlign: 'center'},
+  presetList: {flexDirection: 'row', flexWrap: 'wrap', padding: 25, justifyContent: 'space-between'}
 });
