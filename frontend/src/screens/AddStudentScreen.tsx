@@ -7,6 +7,14 @@ export default function AddStudentScreen({ route, navigation }: any) {
   const [student, setStudent] = useState({ firstName: '', lastName: '', gradeLevel: '', notes: '' });
   const [behavior, setBehavior] = useState({ name: '', code: '', description: '', color: '#4A90E2' });
   const [behaviors, setBehaviors] = useState<any[]>([]);
+  const [presets, setPresets] = useState<({name: string, code: string, description: string, color: string})[]>([
+      {name: 'Aggression', code: 'A', description: 'Physical Violence, Yelling, and/or Throwing Objects', color: '#ca0404'},
+      {name: 'Depression', code: 'D', description: 'Chronic Sadness or Feeling Very Down', color: '#0000ff'},
+      {name: 'Eloping', code: 'E', description: 'Wandering Away from Designated Area or Seating', color: '#804a30'},
+      {name: 'Disruptive', code: 'R', description: 'Making Noises and Causing General Disruption', color: '#000000'},
+      {name: 'Unwanted Contact', code: 'U', description: 'Not Keeping Their Hands to Themselves', color: '#006600'},
+      {name: 'Anxiety', code: 'X', description: 'Fidgeting, Sweating, or Any Other Displays of Anxiety', color: '#999900'},
+    ]);
 
   const handlePushBehavior = () => {
     if (!behavior.name || !behavior.code) return Alert.alert('Error', 'Ensure tracking values match.');
@@ -29,6 +37,10 @@ export default function AddStudentScreen({ route, navigation }: any) {
     navigation.navigate('Dashboard', { refresh: true });
   };
 
+  const addPreset = async (preset: any) => {
+      setBehaviors([...behaviors, preset])
+  };
+
   return (
     <ScrollView contentContainerStyle={styles.box}>
       <Text style={styles.section}>Student Information</Text>
@@ -43,6 +55,26 @@ export default function AddStudentScreen({ route, navigation }: any) {
       <TextInput style={styles.field} placeholder="Behavior Description" placeholderTextColor="#a4b0be" value={behavior.description} onChangeText={t => setBehavior({...behavior, description: t})} />
       
       <TouchableOpacity style={styles.addBtn} onPress={handlePushBehavior}><Text style={styles.addBtnTxt}>+ Add Behavior</Text></TouchableOpacity>
+
+      <View style={[{backgroundColor: '#aaaaaa', padding: 25, margin: 25, borderRadius: 12}]}>
+              <Text style={[{color: '#ffffff', fontSize: 24, fontWeight: 'bold', justifyContent: 'center', alignSelf: 'center'}]}>Behavior Presets</Text>
+      
+              <ScrollView style={[{height: '100%', maxHeight: 180, marginVertical: 15}]}>
+                <View style={styles.presetList}>
+                  {presets.map((item) => (
+                    <TouchableOpacity
+                      style={[styles.tile, {backgroundColor: item.color}]}
+                      onPress={() => addPreset(item)}
+                    >
+                    
+                    <Text style={styles.tileCode}>[{item.code}]</Text>
+                    <Text style={styles.tileName}>{item.name}</Text>
+                    <Text style={styles.tileDesc}>({item.description})</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </ScrollView>
+            </View>
 
       {behaviors.map((b, idx) => (
         <Text key={idx} style={styles.tag}>• [{b.code}] {b.name}</Text>
@@ -61,5 +93,10 @@ const styles = StyleSheet.create({
   addBtnTxt: { color: '#4A90E2', fontWeight: 'bold' },
   tag: { fontSize: 14, color: '#2c3e50', paddingVertical: 2 },
   commit: { backgroundColor: '#2ed573', padding: 15, borderRadius: 8, alignItems: 'center', marginTop: 25 },
-  commitTxt: { color: '#fff', fontWeight: 'bold', fontSize: 16 }
+  commitTxt: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
+  tile: { width: '48%', height: 90, borderRadius: 12, padding: 10, justifyContent: 'center', alignItems: 'center', marginVertical: 5, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 3, elevation: 2 },
+  tileCode: { fontSize: 24, fontWeight: 'bold', color: '#fff' },
+  tileName: { fontSize: 12, fontWeight: '600', color: '#fff', textAlign: 'center' },
+  tileDesc: { fontSize: 12, fontWeight: '600', color: '#fff', textAlign: 'center'},
+  presetList: {flexDirection: 'row', flexWrap: 'wrap', padding: 25, justifyContent: 'space-between'}
 });
