@@ -34,7 +34,7 @@ exports.listSessions = async (req, res, next) => {
 
 // POST /api/students/:studentId/sessions   (starts a session right now)
 //   takes:   { intervalSeconds?: 120, notes?: "" }
-//   returns: 201 session  |  409 { error, activeSessionId } if one's already running
+//   returns: 201 new session  |  200 the existing active session if one's already running
 //   db:      Session.findOne (is one already active?), Session.create
 exports.startSession = async (req, res, next) => {
   try {
@@ -49,7 +49,9 @@ exports.startSession = async (req, res, next) => {
       //   activeSessionId: active._id
       // });
 
-      res.status(200).location(`/api/sessions/${active._id}`).json(active);
+      // already running: hand back the active session so the app can resume it.
+      // the return matters, without it we'd ALSO create a second active session
+      return res.status(200).location(`/api/sessions/${active._id}`).json(active);
     }
 
     const { intervalSeconds, notes } = req.body || {};

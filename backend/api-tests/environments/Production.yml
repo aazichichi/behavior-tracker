@@ -2,7 +2,7 @@
 name: Production
 variables:
   - name: baseURL
-    value: https://mernbehaviortracker.xyz:5000
+    value: https://mernbehaviortracker.xyz
   - name: login
     value: jrivera
   - name: password

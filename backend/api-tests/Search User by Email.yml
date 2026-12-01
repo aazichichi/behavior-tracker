@@ -1,0 +1,36 @@
+info:
+  name: Search User by Email
+  type: http
+  seq: 20
+
+http:
+  method: GET
+  url: "{{baseURL}}/api/users/search?email={{email}}"
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const body = res.getBody();
+
+        test("responds 200 with the user that has that email", function () {
+          expect(res.getStatus()).to.equal(200);
+          expect(body._id).to.equal(bru.getVar("userId"));
+          expect(body.email).to.equal(bru.getVar("email"));
+        });
+
+        test("never returns the password", function () {
+          expect(body).to.not.have.property("password");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |-
+  Looks up a user by email. Needs the token saved by Login, and searches for the logged-in user's own email.

@@ -40,7 +40,9 @@ const userSchema = new mongoose.Schema(
     isVerified: { type: Boolean, default: false },
     verificationToken: { type: String, default: null, select: false },
     resetPasswordToken: { type: String, default: null, select: false },
-    resetPasswordExpires: { type: Date, default: null, select: false }
+    resetPasswordExpires: { type: Date, default: null, select: false },
+    // how many wrong reset codes have been tried for the current code (max 5)
+    resetPasswordAttempts: { type: Number, default: 0, select: false }
   },
   {
     collection: 'users',
@@ -75,6 +77,7 @@ userSchema.set('toJSON', {
     delete ret.verificationToken;
     delete ret.resetPasswordToken;
     delete ret.resetPasswordExpires;
+    delete ret.resetPasswordAttempts;
     return ret;
   }
 });

@@ -148,3 +148,36 @@ exports.updateUser = async (req, res, next) => {
     next(err);
   }
 };
+
+// GET /api/users/search?email=jordan.rivera@example.com   (needs a token)
+//   finds one account by its exact email (not case sensitive)
+//   returns: 200 { _id, firstName, lastName, email, login, role }  |  404 { error }  |  400 { error }
+//   db:      User.findOne({ email })
+//   only sends back the basic public fields, never tokens or verification status.
+//   it needs a login so random people on the internet can't check which emails
+//   have accounts
+exports.searchByEmail = async (req, res, next) => {
+  try {
+    const email = typeof req.query.email === 'string' ? req.query.email.trim().toLowerCase() : '';
+
+    if (!email) {
+      return res.status(400).json({ error: 'email is required, like /api/users/search?email=name@example.com' });
+    }
+
+    const user = await User.findOne({ email }).select('firstName lastName email login role');
+    if (!user) {
+      return res.status(404).json({ error: 'No user with that email' });
+    }
+
+    res.status(200).json({
+      _id: user._id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      login: user.login,
+      role: user.role
+    });
+  } catch (err) {
+    next(err);
+  }
+};

@@ -11,6 +11,11 @@ router.param('userId', validateObjectId);
 // POST /api/users - register a new teacher or parent (anyone can do this)
 router.post('/', users.createUser);
 
+// GET /api/users/search?email=... - look up a user by email (needs a token).
+// this HAS to be above the /:userId routes, otherwise express would treat
+// "search" as a userId
+router.get('/search', requireAuth, users.searchByEmail);
+
 // everything below needs you logged in, and only works on YOUR account
 // GET /api/users/:userId - get your account
 router.get('/:userId', requireAuth, requireSelf, users.getUser);

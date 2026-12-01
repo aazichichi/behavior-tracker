@@ -22,7 +22,7 @@ Every route below `/api/students`, `/api/behaviors`, `/api/sessions` and `/api/e
 
 ## Endpoints
 
-Request bodies use camelCase (`firstName`). Responses use the database's field names (`FirstName`, `_id`).
+Everything uses camelCase, the same field names as the database (`firstName`, `userId`, `isVerified`, plus mongo's `_id`).
 
 ### Accounts (no token needed)
 
@@ -33,14 +33,15 @@ Request bodies use camelCase (`firstName`). Responses use the database's field n
 | POST | `/api/auth/login` | `login, password` | 200 `{ token, user }` · 401 wrong password |
 | POST | `/api/auth/verify-email` | `token` (also `GET ?token=`) | 200 `{ message }` |
 | POST | `/api/auth/resend-verification` | `email` | 200 always |
-| POST | `/api/auth/forgot-password` | `email` | 200 always |
-| POST | `/api/auth/reset-password` | `token, password` | 200 · 400 bad/expired token |
+| POST | `/api/auth/forgot-password` | `email` | 200 always (emails a 6-digit code) |
+| POST | `/api/auth/reset-password` | `email, code, password` | 200 · 400 wrong/expired code |
 
 ### Your account (token)
 
 | Method | Path | Body | Success |
 | --- | --- | --- | --- |
 | GET | `/api/auth/me` | — | 200 user |
+| GET | `/api/users/search?email=` | — | 200 `{ _id, firstName, lastName, email, login, role }` · 404 not found |
 | GET | `/api/users/:userId` | — | 200 user (403 if not you) |
 | PATCH | `/api/users/:userId` | `firstName?, lastName?, email?` or `currentPassword + newPassword` | 200 user |
 
@@ -56,7 +57,7 @@ Request bodies use camelCase (`firstName`). Responses use the database's field n
 | POST | `/api/students/:studentId/behaviors` | `name, code, description?, color?` | 201 · 409 code in use |
 | GET / PATCH / DELETE | `/api/behaviors/:behaviorId` | PATCH: any behavior field or `isArchived` | 200 (DELETE archives it if it has events) |
 | GET | `/api/students/:studentId/sessions` | `?status=&from=&to=&limit=` | 200 `[session]` newest first |
-| POST | `/api/students/:studentId/sessions` | `intervalSeconds? (120), notes?` | 201 · 409 one already active |
+| POST | `/api/students/:studentId/sessions` | `intervalSeconds? (120), notes?` | 201 new · 200 returns the one already active |
 | GET | `/api/sessions/:sessionId` | — | 200 session + `events` |
 | PATCH | `/api/sessions/:sessionId` | `status: "ended"`, `notes?` | 200 |
 | DELETE | `/api/sessions/:sessionId` | — | 200 (and its events) |
@@ -71,7 +72,20 @@ Errors always look like `{ "error": "message" }`.
 
 - Send `Content-Type: application/json`, and after login, `Authorization: Bearer <token>`. Save the token (localStorage / secure storage); `GET /api/auth/me` turns a saved token back into the user. Tokens last `JWT_EXPIRES_IN` (1 hour by default), then any call returns 401 and the app should go back to login.
 - A typical screen flow: login → list students → pick one → start session → `POST .../events` on each tap (`DELETE /api/events/:id` to undo) → end session (`PATCH status: "ended"`) → show `/chart` → show `/summary` for trends.
-- Email links go to `APP_URL/verify-email?token=...` and `APP_URL/reset-password?token=...`. Those two web pages read `token` from the URL and POST it to `/api/auth/verify-email` or `/api/auth/reset-password`.
+- The verify email link goes to `APP_URL/verify-email?token=...`; that page reads `token` from the URL and POSTs it to `/api/auth/verify-email`.
+- Forgot password is 2 screens and uses a 6-digit code instead of a link, so it works on the phone app too:
+  1. user types their email → `POST /api/auth/forgot-password { email }` → always 200, so just say "if that email has an account, we sent a code".
+  2. user types the code + new password → `POST /api/auth/reset-password { email, code, password }` → 200 means go back to login. A 400 `error` message can be shown as is (wrong code, expired, too many tries).
+  - the code lasts 15 minutes, works once, and dies after 5 wrong tries. Hitting "send again" just calls step 1 again.
+- Search by email: `GET /api/users/search?email=someone@example.com` (needs the token). Good for checking who an account belongs to before linking a parent or teacher.
+- Example calls for `src/services/api.ts` (same `API` axios instance):
+
+  ```ts
+  forgotPassword: (email: string) => API.post('/auth/forgot-password', { email }),
+  resetPassword: (email: string, code: string, password: string) =>
+    API.post('/auth/reset-password', { email, code, password }),
+  searchUserByEmail: (email: string) => API.get('/users/search', { params: { email } }),
+  ```
 
 ## Files
 
@@ -129,7 +143,7 @@ npm run smoke -- https://YOUR-DOMAIN:5000        # every endpoint against the li
 
 The smoke test registers a throwaway `smoke<number>` user, creates a student with behaviors, runs a session, records events, checks the chart and summary, then deletes the student. It prints PASS/FAIL per step.
 
-**Bruno:** Open Collection → `api-tests`, pick the **Production** environment and set `baseURL`. Run the requests in order (1–19): Login saves the token, and Create Student, Create Behavior and Start Session save their ids for the requests after them. Delete Student cleans up.
+**Bruno:** Open Collection → `api-tests`, pick the **Production** environment and set `baseURL`. Run the requests in order (1–21), or right-click the collection → Run: Login saves the token, and Create Student, Create Behavior and Start Session save their ids for the requests after them. Delete Student (last) cleans up.
 
 ## SwaggerHub
 

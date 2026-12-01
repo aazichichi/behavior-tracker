@@ -19,10 +19,11 @@ runtime:
   scripts:
     - type: after-response
       code: |-
-        // Save the token and user id for every request that follows
+        // Save the token, user id and email for every request that follows
         if (res.getStatus() === 200) {
           bru.setVar("token", res.getBody().token);
           bru.setVar("userId", res.getBody().user._id);
+          bru.setVar("email", res.getBody().user.email);
         }
     - type: tests
       code: |-
@@ -37,11 +38,11 @@ runtime:
         });
 
         test("returns the user that logged in", function () {
-          expect(body.user.Login).to.equal(bru.getEnvVar("login"));
+          expect(body.user.login).to.equal(bru.getEnvVar("login"));
         });
 
         test("never returns the password", function () {
-          expect(body.user).to.not.have.property("Password");
+          expect(body.user).to.not.have.property("password");
         });
 
 settings:

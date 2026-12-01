@@ -40,13 +40,13 @@ runtime:
 
         test("returns a token and the new user", function () {
           expect(body.token).to.be.a("string");
-          expect(body.user.Login).to.equal(bru.getVar("newLogin"));
-          expect(body.user.IsVerified).to.equal(false);
+          expect(body.user.login).to.equal(bru.getVar("newLogin"));
+          expect(body.user.isVerified).to.equal(false);
         });
 
         test("never returns the password or tokens", function () {
-          expect(body.user).to.not.have.property("Password");
-          expect(body.user).to.not.have.property("VerificationToken");
+          expect(body.user).to.not.have.property("password");
+          expect(body.user).to.not.have.property("verificationToken");
         });
 
 settings:

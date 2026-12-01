@@ -27,7 +27,7 @@ runtime:
         });
 
         test("is placed in an interval", function () {
-          expect(body.IntervalIndex).to.be.a("number");
+          expect(body.intervalIndex).to.be.a("number");
         });
 
 settings:

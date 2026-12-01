@@ -6,8 +6,8 @@ info:
     REST API for the ABA Behavior Tracker, a MERN web and mobile app for
     tracking student behavioral data. All requests and responses are JSON.
 
-    **Naming:** request bodies use camelCase (`firstName`); responses use the
-    database's PascalCase field names (`FirstName`).
+    **Naming:** everything uses camelCase, the same field names as the
+    database (`firstName`, `userId`, `isVerified`).
 
     **Logging in:** run **POST /auth/login** (the demo login is pre-filled),
     copy the `token` from the response, click **Authorize**, and paste it in.
@@ -62,7 +62,7 @@ paths:
       tags: [Auth]
       summary: Log in
       description: |
-        Looks up the user by `Login` and checks the password against the stored
+        Looks up the user by `login` and checks the password against the stored
         bcrypt hash. Returns a JWT for the protected routes.
       operationId: login
       security: []
@@ -188,10 +188,11 @@ paths:
   /auth/forgot-password:
     post:
       tags: [Auth]
-      summary: Email a password-reset link
+      summary: Email a 6-digit password reset code
       description: |
-        Emails a link to `APP_URL/reset-password?token=...`, valid for 1 hour.
-        Always replies 200 so it can't be used to find out who has an account.
+        Step 1 of forgot password. Emails a 6-digit code that works for 15 minutes
+        (asking again replaces the old code). Always replies 200 so it can't be
+        used to find out who has an account.
       operationId: forgotPassword
       security: []
       requestBody:
@@ -211,7 +212,10 @@ paths:
   /auth/reset-password:
     post:
       tags: [Auth]
-      summary: Set a new password with a reset token
+      summary: Set a new password with the emailed code
+      description: |
+        Step 2 of forgot password. A code works once, for 15 minutes. After 5 wrong
+        codes it stops working and the user has to request a new one.
       operationId: resetPassword
       security: []
       requestBody:
@@ -220,19 +224,27 @@ paths:
           application/json:
             schema:
               type: object
-              required: [token, password]
+              required: [email, code, password]
               properties:
-                token:
+                email:
                   type: string
+                  format: email
+                code:
+                  type: string
+                  pattern: '^[0-9]{6}$'
                 password:
                   type: string
                   format: password
                   minLength: 8
+            example:
+              email: jordan.rivera@example.com
+              code: '482913'
+              password: NewPassw0rd!
       responses:
         '200':
           $ref: '#/components/responses/Message'
         '400':
-          description: Missing fields, short password, or an invalid or expired token
+          description: Missing fields, short password, wrong or expired code, or too many wrong tries
           content:
             application/json:
               schema:
@@ -244,7 +256,7 @@ paths:
       tags: [Users]
       summary: Register a new user
       description: |
-        Creates a teacher or parent account with `IsVerified: false` and emails a
+        Creates a teacher or parent account with `isVerified: false` and emails a
         verification link. Checks the login and email aren't taken and hashes the
         password with bcrypt.
       operationId: register
@@ -288,6 +300,47 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 error: A user with that login already exists
+
+  /users/search:
+    get:
+      tags: [Users]
+      summary: Find a user by email
+      description: |
+        Looks up one user by exact email (not case sensitive). Only returns public
+        account info, never the password or tokens.
+      operationId: searchUserByEmail
+      parameters:
+        - name: email
+          in: query
+          required: true
+          schema:
+            type: string
+            format: email
+          example: jordan.rivera@example.com
+      responses:
+        '200':
+          description: The user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  _id: { type: string }
+                  firstName: { type: string }
+                  lastName: { type: string }
+                  email: { type: string }
+                  login: { type: string }
+                  role: { type: string }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: No user with that email
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /users/{userId}:
     parameters:
@@ -724,17 +777,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          description: The student already has an active session
+        '200':
+          description: The student already has an active session, so you get that one back instead of a new one
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/Error'
-                  - type: object
-                    properties:
-                      activeSessionId:
-                        type: string
+                $ref: '#/components/schemas/Session'
 
   /sessions/{sessionId}:
     parameters:
@@ -861,7 +909,7 @@ paths:
       summary: Record that a behavior happened
       description: |
         The tap. `timestamp` defaults to now; send it for taps recorded earlier
-        (for example offline). The API works out `IntervalIndex`.
+        (for example offline). The API works out `intervalIndex`.
       operationId: createEvent
       requestBody:
         required: true
@@ -1093,27 +1141,27 @@ components:
       properties:
         _id:
           $ref: '#/components/schemas/ObjectId'
-        FirstName:
+        firstName:
           type: string
           example: Jordan
-        LastName:
+        lastName:
           type: string
           example: Rivera
-        Email:
+        email:
           type: string
           example: jordan.rivera@example.com
-        Login:
+        login:
           type: string
           example: jrivera
-        Role:
+        role:
           type: string
           enum: [teacher, parent]
-        IsVerified:
+        isVerified:
           type: boolean
-        DateCreated:
+        dateCreated:
           type: string
           format: date-time
-        DateUpdated:
+        dateUpdated:
           type: string
           format: date-time
 
@@ -1135,23 +1183,23 @@ components:
       properties:
         _id:
           $ref: '#/components/schemas/ObjectId'
-        UserId:
+        userId:
           $ref: '#/components/schemas/ObjectId'
-        FirstName:
+        firstName:
           type: string
           example: Mia
-        LastName:
+        lastName:
           type: string
           example: Thompson
-        GradeLevel:
+        gradeLevel:
           type: string
           example: '2'
-        Notes:
+        notes:
           type: string
-        DateCreated:
+        dateCreated:
           type: string
           format: date-time
-        DateUpdated:
+        dateUpdated:
           type: string
           format: date-time
 
@@ -1176,27 +1224,27 @@ components:
       properties:
         _id:
           $ref: '#/components/schemas/ObjectId'
-        StudentId:
+        studentId:
           $ref: '#/components/schemas/ObjectId'
-        UserId:
+        userId:
           $ref: '#/components/schemas/ObjectId'
-        Name:
+        name:
           type: string
           example: Vocal outburst
-        Code:
+        code:
           type: string
           example: V
-        Description:
+        description:
           type: string
-        Color:
+        color:
           type: string
           example: '#F3A712'
-        IsArchived:
+        isArchived:
           type: boolean
-        DateCreated:
+        dateCreated:
           type: string
           format: date-time
-        DateUpdated:
+        dateUpdated:
           type: string
           format: date-time
 
@@ -1205,30 +1253,30 @@ components:
       properties:
         _id:
           $ref: '#/components/schemas/ObjectId'
-        UserId:
+        userId:
           $ref: '#/components/schemas/ObjectId'
-        StudentId:
+        studentId:
           $ref: '#/components/schemas/ObjectId'
-        StartTime:
+        startTime:
           type: string
           format: date-time
-        EndTime:
+        endTime:
           type: string
           format: date-time
           nullable: true
           description: null while the session is active
-        IntervalSeconds:
+        intervalSeconds:
           type: integer
           example: 120
-        Status:
+        status:
           type: string
           enum: [active, ended]
-        Notes:
+        notes:
           type: string
-        DateCreated:
+        dateCreated:
           type: string
           format: date-time
-        DateUpdated:
+        dateUpdated:
           type: string
           format: date-time
 
@@ -1237,31 +1285,31 @@ components:
       properties:
         _id:
           $ref: '#/components/schemas/ObjectId'
-        SessionId:
+        sessionId:
           $ref: '#/components/schemas/ObjectId'
-        StudentId:
+        studentId:
           $ref: '#/components/schemas/ObjectId'
-        BehaviorId:
+        behaviorId:
           $ref: '#/components/schemas/ObjectId'
-        UserId:
+        userId:
           $ref: '#/components/schemas/ObjectId'
-        Timestamp:
+        timestamp:
           type: string
           format: date-time
-        IntervalIndex:
+        intervalIndex:
           type: integer
-          description: floor((Timestamp - StartTime) / IntervalSeconds)
+          description: floor((timestamp - startTime) / intervalSeconds)
 
     BehaviorTotal:
       type: object
       properties:
         behaviorId:
           type: string
-        Name:
+        name:
           type: string
-        Code:
+        code:
           type: string
-        Color:
+        color:
           type: string
         count:
           type: integer
@@ -1315,14 +1363,14 @@ components:
             properties:
               sessionId:
                 type: string
-              StartTime:
+              startTime:
                 type: string
                 format: date-time
-              EndTime:
+              endTime:
                 type: string
                 format: date-time
                 nullable: true
-              Status:
+              status:
                 type: string
               minutes:
                 type: number
@@ -1343,13 +1391,13 @@ components:
             properties:
               behaviorId:
                 type: string
-              Name:
+              name:
                 type: string
-              Code:
+              code:
                 type: string
-              Color:
+              color:
                 type: string
-              IsArchived:
+              isArchived:
                 type: boolean
               total:
                 type: integer

@@ -22,11 +22,11 @@ runtime:
 
         test("returns the logged-in user", function () {
           expect(body._id).to.equal(bru.getVar("userId"));
-          expect(body.Login).to.equal(bru.getEnvVar("login"));
+          expect(body.login).to.equal(bru.getEnvVar("login"));
         });
 
         test("never returns the password", function () {
-          expect(body).to.not.have.property("Password");
+          expect(body).to.not.have.property("password");
         });
 
 settings:

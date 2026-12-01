@@ -30,8 +30,8 @@ runtime:
 
         test("responds 201 with an active session", function () {
           expect(res.getStatus()).to.equal(201);
-          expect(body.Status).to.equal("active");
-          expect(body.EndTime).to.equal(null);
+          expect(body.status).to.equal("active");
+          expect(body.endTime).to.equal(null);
         });
 
 settings:
@@ -41,4 +41,4 @@ settings:
   maxRedirects: 5
 
 docs: |-
-  Starts an observation session now. Only one active session per student (409 otherwise).
+  Starts an observation session now. Only one active session per student. If one is already running you get that one back (200) instead of a new one.

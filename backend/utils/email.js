@@ -52,17 +52,14 @@ exports.sendVerificationEmail = (user, token, apiBase) => {
   );
 };
 
-exports.sendPasswordResetEmail = (user, token) => {
-  const base = appUrl() || 'http://localhost:5173';
-  const link = `${base}/reset-password?token=${token}`;
-
-  return send(
+exports.sendPasswordResetEmail = (user, code) =>
+  send(
     user.email,
-    'Reset your Behavior Tracker password',
-    `Hi ${user.firstName},\n\nTo choose a new password, open this link within 1 hour:\n${link}\n\n` +
+    `Your Behavior Tracker reset code: ${code}`,
+    `Hi ${user.firstName},\n\nYour password reset code is:\n\n    ${code}\n\n` +
+      'Enter it in the app along with your new password. It expires in 15 minutes.\n\n' +
       "If you didn't ask to reset your password, you can ignore this email. Your password won't change."
   );
-};
 
 // figures out the API's public address from the incoming request
 exports.apiBaseFrom = (req) => `${req.protocol}://${req.get('host')}`;

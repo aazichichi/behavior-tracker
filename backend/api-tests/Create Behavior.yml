@@ -35,7 +35,7 @@ runtime:
         });
 
         test("code is one capital letter", function () {
-          expect(body.Code).to.equal("V");
+          expect(body.code).to.equal("V");
         });
 
 settings:

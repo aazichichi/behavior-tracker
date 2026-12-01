@@ -76,17 +76,26 @@ async function main() {
   check('POST /auth/login wrong password -> 401', await call('POST', '/auth/login', { login, password: 'nope-nope' }), 401);
 
   res = await call('POST', '/auth/login', { login, password });
-  check('POST /auth/login', res, 200, (b) => b.token && b.user.Login === login);
+  check('POST /auth/login', res, 200, (b) => b.token && b.user.login === login);
   token = res.body.token;
 
   check('GET /auth/me', await call('GET', '/auth/me'), 200, (b) => b._id === userId);
   check('GET /users/:userId', await call('GET', `/users/${userId}`), 200);
   check('PATCH /users/:userId (name)', await call('PATCH', `/users/${userId}`, { firstName: 'Smoky' }), 200,
-    (b) => b.FirstName === 'Smoky');
+    (b) => b.firstName === 'Smoky');
   check('POST /auth/forgot-password', await call('POST', '/auth/forgot-password', { email: `${login}@example.com` }), 200);
-  check('POST /auth/reset-password bad token -> 400', await call('POST', '/auth/reset-password', {
-    token: 'not-a-real-token', password: 'Whatever123!'
+  check('POST /auth/reset-password wrong code -> 400', await call('POST', '/auth/reset-password', {
+    email: `${login}@example.com`, code: 'abcdef', password: 'Whatever123!'
   }), 400);
+  check('POST /auth/reset-password missing code -> 400', await call('POST', '/auth/reset-password', {
+    email: `${login}@example.com`, password: 'Whatever123!'
+  }), 400);
+  check('GET /users/search?email= (own email)', await call('GET', `/users/search?email=${login}@example.com`), 200,
+    (b) => b.login === login && b.password === undefined);
+  check('GET /users/search?email= (EMAIL IN CAPS)', await call('GET', `/users/search?email=${login.toUpperCase()}@EXAMPLE.COM`), 200,
+    (b) => b._id === userId);
+  check('GET /users/search unknown email -> 404', await call('GET', `/users/search?email=nobody${stamp}@example.com`), 404);
+  check('GET /users/search no email -> 400', await call('GET', '/users/search'), 400);
 
   console.log('\nStudents');
   res = await call('POST', '/students', { firstName: 'Test', lastName: 'Student', gradeLevel: '3', notes: 'smoke test' });
@@ -97,14 +106,14 @@ async function main() {
   check('GET /students?search=test', await call('GET', '/students?search=test'), 200, (b) => b.length >= 1);
   check('GET /students/:studentId', await call('GET', `/students/${studentId}`), 200);
   check('PATCH /students/:studentId', await call('PATCH', `/students/${studentId}`, { gradeLevel: '4' }), 200,
-    (b) => b.GradeLevel === '4');
+    (b) => b.gradeLevel === '4');
   check('POST /students missing name -> 400', await call('POST', '/students', { firstName: 'Only' }), 400);
   check('GET /students/<bad id> -> 400', await call('GET', '/students/not-an-id'), 400);
   check('GET /students/<someone else> -> 404', await call('GET', '/students/6ad21fd00002000000000001'), 404);
 
   console.log('\nBehaviors');
   res = await call('POST', `/students/${studentId}/behaviors`, { name: 'Vocal outburst', code: 'v', color: '#F3A712' });
-  check('POST /students/:id/behaviors', res, 201, (b) => b.Code === 'V');
+  check('POST /students/:id/behaviors', res, 201, (b) => b.code === 'V');
   const behaviorV = res.body._id;
   res = await call('POST', `/students/${studentId}/behaviors`, { name: 'Hand raise', code: 'H' });
   check('POST second behavior', res, 201);
@@ -112,16 +121,17 @@ async function main() {
   check('POST duplicate code -> 409', await call('POST', `/students/${studentId}/behaviors`, { name: 'Other', code: 'V' }), 409);
   check('GET /students/:id/behaviors', await call('GET', `/students/${studentId}/behaviors`), 200, (b) => b.length === 2);
   check('PATCH /behaviors/:id', await call('PATCH', `/behaviors/${behaviorH}`, { description: 'Replacement behavior' }), 200);
-  check('GET /behaviors/:id', await call('GET', `/behaviors/${behaviorH}`), 200, (b) => b.Description === 'Replacement behavior');
+  check('GET /behaviors/:id', await call('GET', `/behaviors/${behaviorH}`), 200, (b) => b.description === 'Replacement behavior');
 
   console.log('\nSessions and events');
   res = await call('POST', `/students/${studentId}/sessions`, { intervalSeconds: 60, notes: 'smoke session' });
-  check('POST /students/:id/sessions (start)', res, 201, (b) => b.Status === 'active');
+  check('POST /students/:id/sessions (start)', res, 201, (b) => b.status === 'active');
   const sessionId = res.body._id;
-  check('POST second active session -> 409', await call('POST', `/students/${studentId}/sessions`, {}), 409);
+  check('POST second start -> 200, same session (resume)', await call('POST', `/students/${studentId}/sessions`, {}), 200,
+    (b) => b._id === sessionId);
 
   res = await call('POST', `/sessions/${sessionId}/events`, { behaviorId: behaviorV });
-  check('POST /sessions/:id/events', res, 201, (b) => b.IntervalIndex === 0);
+  check('POST /sessions/:id/events', res, 201, (b) => b.intervalIndex === 0);
   const eventId = res.body._id;
   check('POST another event', await call('POST', `/sessions/${sessionId}/events`, { behaviorId: behaviorH }), 201);
   check('POST third event', await call('POST', `/sessions/${sessionId}/events`, { behaviorId: behaviorV }), 201);
@@ -134,11 +144,11 @@ async function main() {
   check('DELETE /events/:id (undo)', await call('DELETE', `/events/${eventId}`), 200);
 
   check('PATCH /sessions/:id (end)', await call('PATCH', `/sessions/${sessionId}`, { status: 'ended', notes: 'done' }), 200,
-    (b) => b.Status === 'ended' && b.EndTime);
+    (b) => b.status === 'ended' && b.endTime);
   check('POST event after end -> 409', await call('POST', `/sessions/${sessionId}/events`, { behaviorId: behaviorV }), 409);
   check('GET /sessions/:id', await call('GET', `/sessions/${sessionId}`), 200, (b) => b.events.length === 2);
   check('GET /sessions/:id/chart', await call('GET', `/sessions/${sessionId}/chart`), 200,
-    (b) => b.totals.find((t) => t.Code === 'V').count === 1 && b.intervals.length >= 1);
+    (b) => b.totals.find((t) => t.code === 'V').count === 1 && b.intervals.length >= 1);
   check('GET /students/:id/sessions', await call('GET', `/students/${studentId}/sessions?status=ended`), 200,
     (b) => b.length === 1);
   check('GET /students/:id/summary', await call('GET', `/students/${studentId}/summary`), 200,
@@ -151,6 +161,7 @@ async function main() {
   const saved = token;
   token = null;
   check('GET /students without token -> 401', await call('GET', '/students'), 401);
+  check('GET /users/search without token -> 401', await call('GET', `/users/search?email=${login}@example.com`), 401);
   token = 'not.a.real.token';
   check('GET /students with bad token -> 401', await call('GET', '/students'), 401);
   token = saved;

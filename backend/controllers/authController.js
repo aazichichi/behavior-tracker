@@ -1,6 +1,13 @@
 const { User, Student, Behavior } = require('../models');
 const { createToken } = require('../middleware/auth');
-const { newToken, hashToken, RESET_TOKEN_TTL_MS } = require('../utils/tokens');
+const {
+  newToken,
+  newResetCode,
+  hashResetCode,
+  sameHash,
+  RESET_CODE_TTL_MS,
+  MAX_RESET_ATTEMPTS
+} = require('../utils/tokens');
 const { sendVerificationEmail, sendPasswordResetEmail, apiBaseFrom } = require('../utils/email');
 
 // set REQUIRE_EMAIL_VERIFICATION=true in .env if we want to block login
@@ -106,9 +113,11 @@ exports.resendVerification = async (req, res, next) => {
   }
 };
 
-// POST /api/auth/forgot-password   takes: { email }
-//   returns: 200 { message }  (always, see GENERIC_EMAIL_REPLY above)
-//   db:      User.findOne({ email }), then save a HASHED resetPasswordToken + expiry time
+// POST /api/auth/forgot-password   (step 1 of forgot password)
+//   takes:   { email }
+//   returns: 200 { message }  (always the same, see GENERIC_EMAIL_REPLY above)
+//   db:      User.findOne({ email }), then save a HASHED 6 digit code + expiry (15 min),
+//            then email the code. asking again replaces the old code
 exports.forgotPassword = async (req, res, next) => {
   try {
     const { email } = req.body || {};
@@ -116,11 +125,12 @@ exports.forgotPassword = async (req, res, next) => {
 
     const user = await User.findOne({ email: String(email).trim().toLowerCase() });
     if (user) {
-      const token = newToken();
-      user.resetPasswordToken = hashToken(token);
-      user.resetPasswordExpires = new Date(Date.now() + RESET_TOKEN_TTL_MS);
+      const code = newResetCode();
+      user.resetPasswordToken = hashResetCode(user._id, code);
+      user.resetPasswordExpires = new Date(Date.now() + RESET_CODE_TTL_MS);
+      user.resetPasswordAttempts = 0;
       await user.save();
-      await sendPasswordResetEmail(user, token);
+      await sendPasswordResetEmail(user, code);
     }
 
     res.status(200).json({ message: GENERIC_EMAIL_REPLY });
@@ -129,32 +139,50 @@ exports.forgotPassword = async (req, res, next) => {
   }
 };
 
-// POST /api/auth/reset-password   takes: { token, password }
-//   returns: 200 { message }  |  400 { error }
-//   db:      User.findOne({ resetPasswordToken: hash(token), resetPasswordExpires > now }),
-//            then save the new (hashed) password and clear out the token
+// POST /api/auth/reset-password   (step 2 of forgot password)
+//   takes:   { email, code, password }   code = the 6 digits from the email
+//   returns: 200 { message }  |  400 { error } wrong/expired code, short password, missing fields
+//   db:      User.findOne({ email }) with the hidden reset fields, compare hash(code),
+//            then save the new (hashed) password and clear the code
 exports.resetPassword = async (req, res, next) => {
   try {
-    const { token, password } = req.body || {};
+    const { email, code, password } = req.body || {};
+    const BAD_CODE = 'That code is incorrect or has expired. Request a new one if you need to.';
 
-    if (!token || !password) {
-      return res.status(400).json({ error: 'token and password are required' });
+    if (!email || !code || !password) {
+      return res.status(400).json({ error: 'email, code, and password are required' });
     }
     if (String(password).length < 8) {
       return res.status(400).json({ error: 'password must be at least 8 characters' });
     }
 
-    const user = await User.findOne({
-      resetPasswordToken: hashToken(token),
-      resetPasswordExpires: { $gt: new Date() }
-    });
-    if (!user) {
-      return res.status(400).json({ error: 'This reset link is invalid or has expired' });
+    const user = await User.findOne({ email: String(email).trim().toLowerCase() })
+      .select('+resetPasswordToken +resetPasswordExpires +resetPasswordAttempts');
+
+    // no account, no code requested, or the code expired: same answer for all three
+    if (!user || !user.resetPasswordToken || !user.resetPasswordExpires || user.resetPasswordExpires <= new Date()) {
+      return res.status(400).json({ error: BAD_CODE });
+    }
+
+    // too many wrong guesses: kill the code so they have to request a new one
+    if ((user.resetPasswordAttempts || 0) >= MAX_RESET_ATTEMPTS) {
+      user.resetPasswordToken = null;
+      user.resetPasswordExpires = null;
+      user.resetPasswordAttempts = 0;
+      await user.save();
+      return res.status(400).json({ error: 'Too many wrong codes. Request a new code.' });
+    }
+
+    if (!sameHash(hashResetCode(user._id, code), user.resetPasswordToken)) {
+      user.resetPasswordAttempts = (user.resetPasswordAttempts || 0) + 1;
+      await user.save();
+      return res.status(400).json({ error: BAD_CODE });
     }
 
     user.password = String(password); // the User model hashes this on save
     user.resetPasswordToken = null;
     user.resetPasswordExpires = null;
+    user.resetPasswordAttempts = 0;
     await user.save();
 
     res.status(200).json({ message: 'Password updated. You can log in with your new password.' });
