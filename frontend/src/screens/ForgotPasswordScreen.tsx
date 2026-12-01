@@ -22,7 +22,7 @@ export default function ForgotPasswordScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 25, justifyContent: 'center', backgroundColor: '#fff' },
+  container: { flex: 1, padding: 25, justifyContent: 'center', alignItems: 'center', alignSelf: 'center', backgroundColor: '#fff', width: '100%', maxWidth: 800 },
   heading: { fontSize: 22, fontWeight: 'bold', color: '#2c3e50', marginBottom: 10 },
   desc: { fontSize: 14, color: '#57606f', marginBottom: 20, lineHeight: 20 },
   field: { backgroundColor: '#f1f2f6', padding: 15, borderRadius: 10, fontSize: 15, marginBottom: 15 },
