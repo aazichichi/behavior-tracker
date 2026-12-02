@@ -30,7 +30,38 @@ const transporter = SMTP_HOST
 // (GET /api/auth/verify-email?token=...), so it works even without a front end
 const appUrl = () => (process.env.APP_URL || '').replace(/\/$/, '');
 
+// option 2: a Google Apps Script "web app" on our gmail account (deploy/gmail-relay.gs).
+// DigitalOcean blocks outgoing SMTP ports (25/465/587) on droplets, so the SMTP
+// option above can't reach gmail from there. the script runs on google's side and
+// we call it over plain HTTPS, which isn't blocked. set both of these to use it;
+// they win over SMTP_HOST
+const { EMAIL_WEBHOOK_URL, EMAIL_WEBHOOK_SECRET } = process.env;
+const WEBHOOK_TIMEOUT_MS = 15 * 1000;
+
+async function sendViaWebhook(to, subject, text) {
+  const res = await fetch(EMAIL_WEBHOOK_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ secret: EMAIL_WEBHOOK_SECRET, to, subject, text }),
+    redirect: 'follow', // apps script answers with a redirect to the real response
+    signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS)
+  });
+  const body = await res.text();
+  let reply = {};
+  try {
+    reply = JSON.parse(body);
+  } catch {
+    // not json = usually the script isn't deployed with access "Anyone"
+  }
+  if (!res.ok || !reply.ok) {
+    throw new Error(`email webhook failed (${res.status}): ${reply.error || body.slice(0, 200)}`);
+  }
+}
+
 async function send(to, subject, text) {
+  if (EMAIL_WEBHOOK_URL && EMAIL_WEBHOOK_SECRET) {
+    return sendViaWebhook(to, subject, text);
+  }
   if (!transporter) {
     console.log(`\n[email not sent: SMTP_HOST is not set]\nTo: ${to}\nSubject: ${subject}\n\n${text}\n`);
     return;

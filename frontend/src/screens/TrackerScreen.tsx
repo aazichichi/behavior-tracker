@@ -74,7 +74,8 @@ export default function TrackerScreen({ route, navigation }: any) {
       studentId: studentId,
       behaviorId: behaviorItem._id,
       userId: activeSessionRef.current.userId,
-      timestamp: new Date().toLocaleTimeString(),
+      // full ISO date: the API rejects time-only strings like "10:58:31 AM" (400), which dropped every tap
+      timestamp: new Date().toISOString(),
       intervalIndex: intervalIndexRef.current
     };
 

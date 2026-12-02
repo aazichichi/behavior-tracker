@@ -133,6 +133,7 @@ pm2 save
 - **JWT_SECRET:** `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
 - **HTTPS:** `certbot certonly --apache -d YOUR-DOMAIN` (or `--standalone` without Apache), then point `SSL_KEY_PATH` / `SSL_CERT_PATH` at `/etc/letsencrypt/live/YOUR-DOMAIN/`. After certbot renews (every ~60 days), run `pm2 restart api`.
 - **Email:** without `SMTP_HOST`, verification and reset emails are printed to `pm2 logs api` instead of sent. Any SMTP service works; set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`.
+- **Email on the droplet:** DigitalOcean blocks outgoing SMTP ports (25, 465, 587), so Gmail SMTP can't connect from there. Use the Gmail relay instead: `deploy/gmail-relay.gs` is a Google Apps Script that sends from the team Gmail over HTTPS. Follow the steps at the top of that file, then set `EMAIL_WEBHOOK_URL` and `EMAIL_WEBHOOK_SECRET` in `.env` (they take priority over SMTP).
 
 ## Testing
 
