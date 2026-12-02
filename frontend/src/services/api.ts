@@ -115,6 +115,19 @@ export const apiService = {
     return response.data;
   },
 
+  sendVerification: async (email: string): Promise<any> => {
+    const response = await API.post('auth/resend-verification', { email: email });
+    return response.data;
+  },
+
+  verifyEmail: async (email: string, code: string): Promise<any> => {
+    const response = await API.post('auth/verify-email', { email: email, code: code });
+    if (response.data.token) {
+      await AsyncStorage.setItem('token', response.data.token);
+    }
+    return response.data.user;
+  },
+
   // Admin Management Endpoints
   getAllUsersAdmin: async (): Promise<User[]> => {
     const response = await API.get('/admin/users');

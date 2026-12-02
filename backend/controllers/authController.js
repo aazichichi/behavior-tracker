@@ -67,25 +67,33 @@ exports.me = async (req, res, next) => {
   }
 };
 
-// POST /api/auth/verify-email   takes: { token }
-// GET  /api/auth/verify-email?token=...   (the email link points here if APP_URL isn't set)
+// POST /api/auth/verify-email   takes: { email, code }
 //   returns: 200 { message }  |  400 { error }
 //   db:      User.findOne({ verificationToken }), then set isVerified: true
 exports.verifyEmail = async (req, res, next) => {
   try {
-    const token = (req.body && req.body.token) || req.query.token;
-    if (!token) return res.status(400).json({ error: 'token is required' });
+    const {email, code} = req.body || {};
+    if (!email || !code) return res.status(400).json({ error: 'email and code is required' });
 
-    const user = await User.findOne({ verificationToken: String(token) });
+    const user = await User.findOne({ email: String(email).trim().toLowerCase() })
+      .select('+verificationToken');
     if (!user) {
       return res.status(400).json({ error: 'This verification link is invalid or was already used' });
+    }
+
+    if (!sameHash(hashResetCode(user._id, code), user.verificationToken)) {
+      return res.status(400).json({ error: 'Code is incorrect. Please try again'});
     }
 
     user.isVerified = true;
     user.verificationToken = null;
     await user.save();
 
-    res.status(200).json({ message: 'Email verified. You can log in now.' });
+    res.status(200).json({ 
+      token: createToken(user),
+      user: user,
+      message: 'Email verified. You can log in now.'
+    });
   } catch (err) {
     next(err);
   }
@@ -101,10 +109,15 @@ exports.resendVerification = async (req, res, next) => {
 
     const user = await User.findOne({ email: String(email).trim().toLowerCase() });
     if (user && !user.isVerified) {
-      const token = newToken();
-      user.verificationToken = token;
+      const code = newResetCode();
+      user.verificationToken = hashResetCode(user._id, code);
       await user.save();
-      await sendVerificationEmail(user, token, apiBaseFrom(req));
+      await sendVerificationEmail(user, code);
+
+      // const token = newToken();
+      // user.verificationToken = token;
+      // await user.save();
+      // await sendVerificationEmail(user, token, apiBaseFrom(req));
     }
 
     res.status(200).json({ message: GENERIC_EMAIL_REPLY });
@@ -210,7 +223,12 @@ exports.register = async (req, res, next) => {
     const normalizedUsername = String(username).trim().toLowerCase();
     const existingUser = await User.findOne({ login: normalizedUsername });
     if (existingUser) {
-      return res.status(400).json({ error: 'Username is already taken' });
+      if (existingUser.isVerified) return res.status(400).json({ error: 'Username is already taken' });
+      else return res.status(200).json({
+        token: createToken(existingUser),
+        user: existingUser,
+        message: 'Verification required'
+      })
     }
 
     // 3. Save the main Teacher profile
@@ -220,10 +238,9 @@ exports.register = async (req, res, next) => {
       email: String(email).trim().toLowerCase(),
       login: normalizedUsername,
       password: String(password), 
-      isVerified: true 
+      isVerified: false
     });
     await newUser.save();
-
 
     //     // 4. SAVE THE STUDENT (Implicitly linked to the teacher via userId)
     // if (student && (student.firstName || student.FirstName || student.studentFirstName)) {
@@ -253,7 +270,8 @@ exports.register = async (req, res, next) => {
 
     res.status(201).json({ 
       token: createToken(newUser), 
-      user: newUser 
+      user: newUser,
+      message: 'Successfully created user!' 
     });
   } catch (err) {
     next(err);

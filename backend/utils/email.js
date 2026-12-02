@@ -38,16 +38,15 @@ async function send(to, subject, text) {
   await transporter.sendMail({ from: EMAIL_FROM, to, subject, text });
 }
 
-// apiBase = this API's own address, like https://mernbehaviortracker.xyz:5000
-exports.sendVerificationEmail = (user, token, apiBase) => {
-  const link = appUrl()
-    ? `${appUrl()}/verify-email?token=${token}`
-    : `${apiBase}/api/auth/verify-email?token=${token}`;
+exports.sendVerificationEmail = (user, code) => {
+  // const link = appUrl()
+  //   ? `${appUrl()}/verify-email?token=${token}`
+  //   : `${apiBase}/api/auth/verify-email?token=${token}`;
 
   return send(
     user.email,
-    'Verify your Behavior Tracker account',
-    `Hi ${user.firstName},\n\nPlease confirm your email address by opening this link:\n${link}\n\n` +
+    `Verify your Behavior Tracker account: ${code}`,
+    `Hi ${user.firstName} (${user.login}),\n\nPlease confirm your email address by entering this code on the registration page:\n${code}\n\n` +
       "If you didn't create a Behavior Tracker account, you can ignore this email."
   );
 };

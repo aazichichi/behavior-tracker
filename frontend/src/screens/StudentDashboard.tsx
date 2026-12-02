@@ -36,30 +36,6 @@ export default function StudentDashboard({ route, navigation }: any) {
       </View>
 
       <ScrollView style={styles.studentList}>
-        {/* <FlatList
-          data={students}
-          keyExtractor={(item) => item._id}
-          renderItem={({ item }) => (
-            <View style={styles.card}>
-              <TouchableOpacity 
-                style={styles.drillZone} 
-                onPress={() => navigation.navigate('SessionInstructions', { 
-                  studentId: item._id, 
-                  firstName: item.firstName 
-                })}
-              >
-                <Text style={styles.name}>{item.firstName} {item.lastName}</Text>
-                <Text style={styles.sub}>Grade Level: {item.gradeLevel}</Text>
-                <Text style={styles.notes} numberOfLines={1}>{item.notes}</Text>
-              </TouchableOpacity>
-
-              <View style={styles.actionsBar}>
-                <TouchableOpacity style={styles.editBtn} onPress={() => navigation.navigate('EditBehaviors', { studentId: item._id })}><Text style={styles.btnText}>Edit Behaviors</Text></TouchableOpacity>
-                <TouchableOpacity style={styles.delBtn} onPress={() => handleDeleteStudentCard(item._id)}><Text style={styles.btnText}>Delete</Text></TouchableOpacity>
-              </View>
-            </View>
-          )}
-        /> */}
         <View style={styles.cardList}>
           {students.map((item) => (
             <View style={styles.card}>
