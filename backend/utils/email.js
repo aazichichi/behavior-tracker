@@ -7,7 +7,7 @@ const nodemailer = require('nodemailer');
 // printed to the server log instead (see it with `pm2 logs api`), which is good
 // enough for testing the flows / demoing
 const {
-  SMTP_HOST,
+  SMTP_HOST = 'smtp.gmail.com',
   SMTP_PORT = '587',
   SMTP_USER,
   SMTP_PASS,
