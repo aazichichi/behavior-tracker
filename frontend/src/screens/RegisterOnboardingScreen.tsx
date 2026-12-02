@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { apiService } from '../services/api';
+import { showAlert, errorMessage } from '../utils/notify';
 
 export default function RegisterOnboardingScreen({ navigation }: any) {
   const [step, setStep] = useState(1);
@@ -13,7 +14,7 @@ export default function RegisterOnboardingScreen({ navigation }: any) {
   const [code, setCode] = useState('');
 
   const addBehaviorItem = () => {
-    if (!behavior.name || !behavior.code) return Alert.alert('Required Fields Missing', 'Please fill in Name and Code flags.');
+    if (!behavior.name || !behavior.code) return showAlert('Required Fields Missing', 'Please fill in Name and Code flags.');
     setBehaviorsList([...behaviorsList, behavior]);
     setBehavior({ name: '', code: '', description: '', color: '#2EC4B6' });
   };
@@ -36,34 +37,22 @@ export default function RegisterOnboardingScreen({ navigation }: any) {
 
   const checkCode = async () => {
     try {
-      const verifiedUser = await apiService.verifyEmail(teacher.email, code);
-      Alert.alert('Success', 'Email successfully verified! Directing to live monitoring deck.');
+      const verifiedUser = await apiService.verifyEmail(teacher.email.trim(), code.trim());
       navigation.navigate('Dashboard', {user: verifiedUser});
     } catch (error: any) {
-      console.error("API Registration Error Caught:", error);
-      
-      const serverErrorMessage = error.response?.data?.error 
-        || error.message 
-        || 'Server rejected verification';
-        
-      Alert.alert('Verification Failed', serverErrorMessage);
+      console.error("API Verification Error Caught:", error);
+      showAlert('Verification Failed', errorMessage(error, 'Server rejected verification'));
     }
   };
 
   const sendVerification = async () => {
     try {
       const freshUser = await apiService.registerTeacher(teacher, student, behaviorsList);
-      Alert.alert('Success', 'Successfully created account. Sending verification email');
       await apiService.sendVerification(freshUser.email);
       setStep(2);
     } catch (error: any) {
       console.error("API Registration Error Caught:", error);
-      
-      const serverErrorMessage = error.response?.data?.error 
-        || error.message 
-        || 'Server rejected registration';
-        
-      Alert.alert('Registration Failed', serverErrorMessage);
+      showAlert('Registration Failed', errorMessage(error, 'Server rejected registration'));
     }
   }
 

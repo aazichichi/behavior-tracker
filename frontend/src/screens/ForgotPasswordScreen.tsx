@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { apiService } from '../services/api';
-import { CurrentRenderContext } from '@react-navigation/native';
+import { errorMessage } from '../utils/notify';
 
 export default function ForgotPasswordScreen({ navigation }: any) {
   const [step, setStep] = useState(1);
@@ -10,24 +10,18 @@ export default function ForgotPasswordScreen({ navigation }: any) {
   const [newPass, setNewPass] = useState('');
   const [warning, setWarning] = useState('');
 
-  const handleReset = () => {
-    Alert.alert('Reset Verification Request Sent', `A recovery link has been dispatched to ${email || 'your email'}.`);
-    navigation.navigate('Login');
-  };
-
   async function sendEmail() {
     if (!email.trim()) {
       setWarning('Please enter a valid email!');
       return;
     }
 
-    const res = await apiService.forgotPassword(email);
-
-    if (!res.message) {
-      setWarning('Something went wrong. Please try again...');
-    } else {
+    try {
+      await apiService.forgotPassword(email.trim());
       setWarning('');
       setStep(2);
+    } catch (err) {
+      setWarning(errorMessage(err));
     }
   }
 
@@ -37,13 +31,15 @@ export default function ForgotPasswordScreen({ navigation }: any) {
       return;
     }
 
-    const res = apiService.resetPassword(email, code, newPass);
-
-    if (!res) {
-      setWarning('Something went wrong. Please try again!');
-    } else {
+    // must await: without it this was a Promise (always truthy), so a wrong
+    // code still showed "Success!" while the password stayed the same
+    try {
+      await apiService.resetPassword(email.trim(), code.trim(), newPass);
       setWarning('');
       setStep(3);
+    } catch (err) {
+      // the API's message is shown as is: wrong code, expired, too many tries, short password
+      setWarning(errorMessage(err));
     }
   }
 

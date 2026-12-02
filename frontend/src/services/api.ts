@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { User, Student, Session, Behavior, BehaviorEvent } from '../types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { resetToLogin } from '../navigation';
 
 // Replace the top API_URL definition string with this fallback structure:
 const API_URL = process.env.EXPO_PUBLIC_API_URL || process.env.API_URL || 'http://172.19.2.66:5000/api' || 'http://localhost:5000/api';
@@ -22,7 +23,25 @@ API.interceptors.request.use(async (config) => {
   return config;
 });
 
+// a 401 on any call except login itself means the saved login expired (or was cleared):
+// forget it and send the user back to the login screen instead of failing silently
+API.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const url: string = error?.config?.url || '';
+    if (error?.response?.status === 401 && !url.includes('auth/login')) {
+      await AsyncStorage.removeItem('token');
+      resetToLogin('Your login expired. Please sign in again.');
+    }
+    return Promise.reject(error);
+  }
+);
+
 export const apiService = {
+  logout: async (): Promise<void> => {
+    await AsyncStorage.removeItem('token');
+  },
+
   // Authentication Endpoints
   login: async (username: string, password: string): Promise<User | null> => {
     try {

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { View, ScrollView, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { View, ScrollView, Text, FlatList, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { apiService } from '../services/api';
+import { showAlert, errorMessage } from '../utils/notify';
 import { Behavior } from '../types';
 
 export default function EditBehaviorsScreen({ route, navigation }: any) {
@@ -21,25 +22,42 @@ export default function EditBehaviorsScreen({ route, navigation }: any) {
   }, []);
 
   const loadBehaviors = async () => {
-    const list = await apiService.getBehaviorsByStudent(studentId);
-    setBehaviors(list);
+    try {
+      const list = await apiService.getBehaviorsByStudent(studentId);
+      setBehaviors(list);
+    } catch (err) {
+      showAlert('Could Not Load Behaviors', errorMessage(err));
+    }
+  };
+
+  // shows the API's reason (like "code already in use") instead of failing silently
+  const saveBehavior = async (data: any) => {
+    try {
+      await apiService.addOrUpdateBehavior({ ...data, studentId: studentId });
+      return true;
+    } catch (err) {
+      showAlert('Could Not Add Behavior', errorMessage(err));
+      return false;
+    }
   };
 
   const handleAddOrUpdate = async () => {
-    if (!form.name || !form.code) return Alert.alert('Validation Check Failed', 'Fields are mandatory.');
-    // Updated data keys to align with backend camelCase schemas
-    await apiService.addOrUpdateBehavior({ ...form, studentId: studentId, userId: 'u1' });
-    setForm({ name: '', code: '', description: '', color: '#4A90E2' });
+    if (!form.name.trim() || !form.code.trim()) return showAlert('Missing Information', 'Please enter a behavior name and letter code.');
+    if (await saveBehavior(form)) setForm({ name: '', code: '', description: '', color: '#4A90E2' });
     loadBehaviors();
   };
 
   const handleDelete = async (id: string) => {
-    await apiService.deleteBehavior(id);
+    try {
+      await apiService.deleteBehavior(id);
+    } catch (err) {
+      showAlert('Could Not Delete Behavior', errorMessage(err));
+    }
     loadBehaviors();
   };
 
   const addPreset = async (preset: any) => {
-    await apiService.addOrUpdateBehavior({...preset, studentId: studentId, userId: 'u1' });
+    await saveBehavior(preset);
     loadBehaviors();
   };
 

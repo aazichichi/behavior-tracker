@@ -14,5 +14,5 @@ if (!JWT_SECRET) {
 module.exports = {
   JWT_SECRET,
   // How long a login lasts before the user has to log in again
-  JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '1h'
+  JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '12h'
 };

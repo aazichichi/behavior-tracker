@@ -70,7 +70,7 @@ Errors always look like `{ "error": "message" }`.
 
 ## For the front-end and mobile developers
 
-- Send `Content-Type: application/json`, and after login, `Authorization: Bearer <token>`. Save the token (localStorage / secure storage); `GET /api/auth/me` turns a saved token back into the user. Tokens last `JWT_EXPIRES_IN` (1 hour by default), then any call returns 401 and the app should go back to login.
+- Send `Content-Type: application/json`, and after login, `Authorization: Bearer <token>`. Save the token (localStorage / secure storage); `GET /api/auth/me` turns a saved token back into the user. Tokens last `JWT_EXPIRES_IN` (12 hours by default, so a login covers a whole school day), then any call returns 401 and the app goes back to login (the axios interceptor in `src/services/api.ts` does this).
 - A typical screen flow: login → list students → pick one → start session → `POST .../events` on each tap (`DELETE /api/events/:id` to undo) → end session (`PATCH status: "ended"`) → show `/chart` → show `/summary` for trends.
 - The verify email link goes to `APP_URL/verify-email?token=...`; that page reads `token` from the URL and POSTs it to `/api/auth/verify-email`.
 - Forgot password is 2 screens and uses a 6-digit code instead of a link, so it works on the phone app too:

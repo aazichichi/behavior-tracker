@@ -22,7 +22,7 @@ export default function SessionInstructionsScreen({ route, navigation }: any) {
               <View style={styles.step}>
                 <Text style={styles.stepTitle}>1. Two-Minute Intervals</Text>
                 <Text style={styles.stepText}>
-                  The timer automatically divides the session into 2-minute (currently 10 seconds for demo purposes) intervals. Focus on behaviors occurring during the active window.
+                  The timer automatically divides the session into 2-minute intervals. Focus on behaviors occurring during the active window.
                 </Text>
               </View>
 

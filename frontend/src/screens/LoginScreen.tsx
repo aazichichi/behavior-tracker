@@ -1,26 +1,30 @@
 // frontend/src/screens/LoginScreen.tsx
-import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { apiService } from '../services/api';
 
-export default function LoginScreen({ navigation }: any) {
+export default function LoginScreen({ navigation, route }: any) {
   const [loginInput, setLoginInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
 
+  // e.g. "Your login expired. Please sign in again." when sent here after a 401
+  useEffect(() => {
+    if (route?.params?.message) setErrorMessage(route.params.message);
+  }, [route?.params?.message]);
+
   const handleSignIn = async () => {
     if (!loginInput.trim() || !passwordInput.trim()) {
-      setErrorMessage('Please provide both your account username and password.');
-      return Alert.alert('Fields Required', 'Please provide both your account username and password.');
+      return setErrorMessage('Please provide both your account username and password.');
     }
-    
+
     // Pass both inputs down to verification handler
     const user = await apiService.login(loginInput, passwordInput);
-    
+
     if (!user) {
-      setErrorMessage('Invalid username and password combination');
-      return Alert.alert('Authentication Failed', 'Invalid username or password combination.');
+      return setErrorMessage('Invalid username and password combination');
     }
+    setErrorMessage('');
     
     // Updated property from PascalCase (.Role) to camelCase (.role)
     if (user.role === 'admin') {

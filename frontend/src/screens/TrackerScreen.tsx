@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, FlatList, Modal, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import { apiService } from '../services/api';
 import { Behavior, Session, BehaviorEvent } from '../types';
+import { showAlert, errorMessage } from '../utils/notify';
 
 export default function TrackerScreen({ route, navigation }: any) {
   const { studentId, userId, firstName } = route.params;
@@ -10,9 +11,12 @@ export default function TrackerScreen({ route, navigation }: any) {
   const [session, setSession] = useState<Session | null>(null);
   const [intervalIndex, setIntervalIndex] = useState(0);
   
-  const TEST_INTERVAL_DURATION = 10; 
-  const [timeLeft, setTimeLeft] = useState(TEST_INTERVAL_DURATION);
+  // standard ABA partial-interval length: 2 minutes (was 10 seconds for demos)
+  const INTERVAL_SECONDS = 120;
+  const [timeLeft, setTimeLeft] = useState(INTERVAL_SECONDS);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [saveWarning, setSaveWarning] = useState('');
   const [eventHistory, setEventHistory] = useState<BehaviorEvent[]>([]);
 
   const [drawerVisible, setDrawerVisible] = useState(false);
@@ -28,22 +32,28 @@ export default function TrackerScreen({ route, navigation }: any) {
 
   useEffect(() => {
     async function startTrackingSession() {
-      const activeBehaviors = await apiService.getBehaviorsByStudent(studentId);
-      setBehaviors(activeBehaviors);
+      try {
+        const activeBehaviors = await apiService.getBehaviorsByStudent(studentId);
+        setBehaviors(activeBehaviors);
 
-      // Converted session creation keys to strict camelCase
-      const newSession = await apiService.startSession({
-        userId: userId,
-        studentId: studentId,
-        startTime: new Date().toISOString(),
-        endTime: null,
-        intervalSeconds: TEST_INTERVAL_DURATION, 
-        status: 'active',
-        notes: ''
-      });
-      
-      setSession(newSession);
-      setLoading(false);
+        // Converted session creation keys to strict camelCase
+        const newSession = await apiService.startSession({
+          userId: userId,
+          studentId: studentId,
+          startTime: new Date().toISOString(),
+          endTime: null,
+          intervalSeconds: INTERVAL_SECONDS,
+          status: 'active',
+          notes: ''
+        });
+
+        setSession(newSession);
+      } catch (err) {
+        // used to leave the spinner going forever
+        setLoadError(errorMessage(err, 'Could not start the session.'));
+      } finally {
+        setLoading(false);
+      }
     }
     startTrackingSession();
   }, [studentId]);
@@ -55,7 +65,7 @@ export default function TrackerScreen({ route, navigation }: any) {
       setTimeLeft((prevTime) => {
         if (prevTime <= 1) {
           setIntervalIndex((prevIndex) => prevIndex + 1);
-          return TEST_INTERVAL_DURATION; 
+          return INTERVAL_SECONDS;
         }
         return prevTime - 1;
       });
@@ -80,13 +90,24 @@ export default function TrackerScreen({ route, navigation }: any) {
     };
 
     setEventHistory(prev => [newEvent, ...prev]);
-    await apiService.logBehaviorEvent(newEvent, activeSessionRef.current._id);
+    try {
+      await apiService.logBehaviorEvent(newEvent, activeSessionRef.current._id);
+      setSaveWarning('');
+    } catch (err) {
+      // take the tap back off the screen and say so, so the log only shows what was really saved
+      setEventHistory(prev => prev.filter(e => e._id !== newEvent._id));
+      setSaveWarning(`[${behaviorItem.code}] was NOT saved: ${errorMessage(err)} Tap it again.`);
+    }
   };
 
   const handleEndSession = async () => {
     if (!session) return;
-    await apiService.endSession(session._id, sessionNotes);
-    
+    try {
+      await apiService.endSession(session._id, sessionNotes);
+    } catch (err) {
+      return showAlert('Could Not End Session', errorMessage(err));
+    }
+
     navigation.navigate('SessionSummary', {
       firstName,
       totalIntervals: intervalIndex + 1,
@@ -112,6 +133,20 @@ export default function TrackerScreen({ route, navigation }: any) {
     return <View style={styles.center}><ActivityIndicator size="large" color="#4A90E2" /></View>;
   }
 
+  if (loadError || !session) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.warningText}>{loadError || 'Could not start the session.'}</Text>
+        <TouchableOpacity style={styles.endBtn} onPress={() => navigation.goBack()}>
+          <Text style={styles.endBtnText}>Go Back</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const minutes = Math.floor(timeLeft / 60);
+  const seconds = timeLeft % 60;
+
   return (
     <View style={styles.container}>
       <View style={styles.topRow}>
@@ -129,11 +164,13 @@ export default function TrackerScreen({ route, navigation }: any) {
         <View style={styles.divider} />
         <View style={styles.statColumn}>
           <Text style={styles.statLabel}>Auto-Advance</Text>
-          <Text style={[styles.timerNumber, timeLeft <= 3 && styles.timerUrgent]}>
-            0:{timeLeft < 10 ? '0' : ''}{timeLeft}
+          <Text style={[styles.timerNumber, timeLeft <= 10 && styles.timerUrgent]}>
+            {minutes}:{seconds < 10 ? '0' : ''}{seconds}
           </Text>
         </View>
       </View>
+
+      {saveWarning ? <Text style={styles.warningText}>{saveWarning}</Text> : null}
 
       <View style={styles.grid}>
         {behaviors.map((item) => (
@@ -246,7 +283,8 @@ const styles = StyleSheet.create({
   feedCodes: { fontSize: 13, fontWeight: 'bold', color: '#2c3e50' },
   endBtn: { backgroundColor: '#2ed573', padding: 16, borderRadius: 12, alignItems: 'center' },
   endBtnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
+  warningText: { backgroundColor: '#ffeaea', color: '#c0392b', fontWeight: '700', padding: 10, borderRadius: 8, marginBottom: 12, textAlign: 'center' },
   drawerOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   drawerDismissZone: { flex: 1 },
   drawerContentCard: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, maxHeight: '85%' },

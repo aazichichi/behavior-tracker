@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { apiService } from '../services/api';
+import { showAlert, errorMessage } from '../utils/notify';
 
 export default function AddStudentScreen({ route, navigation }: any) {
   const currentUserId = route.params?.userId || 'u1';
@@ -16,29 +17,52 @@ export default function AddStudentScreen({ route, navigation }: any) {
       {name: 'Anxiety', code: 'X', description: 'Fidgeting, Sweating, or Any Other Displays of Anxiety', color: '#999900'},
     ]);
 
+  const [saving, setSaving] = useState(false);
+
+  // each behavior letter can only be used once per student (the API answers 409 otherwise)
+  const codeTaken = (code: string) =>
+    behaviors.some((b) => b.code.trim().toUpperCase() === code.trim().toUpperCase());
+
   const handlePushBehavior = () => {
-    if (!behavior.name || !behavior.code) return Alert.alert('Error', 'Ensure tracking values match.');
+    if (!behavior.name.trim() || !behavior.code.trim()) return showAlert('Missing Information', 'Please enter a behavior name and letter code.');
+    if (codeTaken(behavior.code)) return showAlert('Letter Already Used', `The letter "${behavior.code.trim().toUpperCase()}" is already used by another behavior for this student.`);
     setBehaviors([...behaviors, behavior]);
     setBehavior({ name: '', code: '', description: '', color: '#4A90E2' });
   };
 
   const handleSaveStudent = async () => {
-    // If validation is needed, check student.firstName now
-    if (!student.firstName) return Alert.alert('Error', 'Name is a mandatory property field.');
-    
-    // Aligned to match apiService.addStudentToTeacher(studentData, behaviors) definition from api.ts
-    const data = await apiService.addStudentToTeacher(student);
+    // the API requires both names; checking here instead of letting the save fail silently
+    if (!student.firstName.trim() || !student.lastName.trim()) {
+      return showAlert('Missing Information', 'Please enter the student\'s first and last name.');
+    }
+    if (saving) return;
+    setSaving(true);
 
-    behaviors.forEach((behaviorData) => {
-      apiService.addOrUpdateBehavior({...behaviorData, studentId : data._id, userId: 'u1'});
-    });
+    let data;
+    try {
+      data = await apiService.addStudentToTeacher(student);
+    } catch (err) {
+      setSaving(false);
+      return showAlert('Could Not Save Student', errorMessage(err));
+    }
 
-    Alert.alert('Success', 'Student file setup added to workspace directory maps.');
-    navigation.navigate('Dashboard', { refresh: true });
+    // wait for every behavior to save, and say which ones didn't
+    const results = await Promise.allSettled(
+      behaviors.map((behaviorData) => apiService.addOrUpdateBehavior({ ...behaviorData, studentId: data._id }))
+    );
+    const failed = behaviors.filter((_, i) => results[i].status === 'rejected');
+    setSaving(false);
+
+    if (failed.length) {
+      showAlert('Some Behaviors Were Not Saved',
+        `The student was saved, but these behaviors were not: ${failed.map((b) => `[${b.code}] ${b.name}`).join(', ')}. You can add them with Edit Behaviors.`);
+    }
+    navigation.navigate('Dashboard', { refresh: Date.now() });
   };
 
   const addPreset = async (preset: any) => {
-      setBehaviors([...behaviors, preset])
+    if (codeTaken(preset.code)) return showAlert('Already Added', `[${preset.code}] ${preset.name} is already in this student's list.`);
+    setBehaviors([...behaviors, preset]);
   };
 
   return (
@@ -80,7 +104,7 @@ export default function AddStudentScreen({ route, navigation }: any) {
         <Text key={idx} style={styles.tag}>• [{b.code}] {b.name}</Text>
       ))}
 
-      <TouchableOpacity style={styles.commit} onPress={handleSaveStudent}><Text style={styles.commitTxt}>Save Student</Text></TouchableOpacity>
+      <TouchableOpacity style={[styles.commit, saving && { opacity: 0.6 }]} onPress={handleSaveStudent} disabled={saving}><Text style={styles.commitTxt}>{saving ? 'Saving...' : 'Save Student'}</Text></TouchableOpacity>
     </ScrollView>
   );
 }

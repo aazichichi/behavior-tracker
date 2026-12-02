@@ -12,12 +12,13 @@ import TrackerScreen from './src/screens/TrackerScreen';
 import SessionSummaryScreen from './src/screens/SessionSummaryScreen';
 import AdminDashboardScreen from './src/screens/AdminDashboardScreen';
 import SessionInstructionsScreen from './src/screens/SessionInstructionsScreen';
+import { navigationRef } from './src/navigation';
 
 const Stack = createNativeStackNavigator();
 
 export default function App() {
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       <Stack.Navigator 
         initialRouteName="Login" 
         screenOptions={{ 
