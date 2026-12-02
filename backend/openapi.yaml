@@ -14,7 +14,7 @@ info:
     Every route except Health, login, register and the email flows needs it.
     You only ever see and change your own students and their data.
 servers:
-  - url: https://mernbehaviortracker.xyz:5000/api
+  - url: https://mernbehaviortracker.xyz/api
     description: Team droplet
   - url: http://localhost:5000/api
     description: Local development
