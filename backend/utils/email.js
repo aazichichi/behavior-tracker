@@ -56,7 +56,7 @@ exports.sendPasswordResetEmail = (user, code) =>
   send(
     user.email,
     `Your Behavior Tracker reset code: ${code}`,
-    `Hi ${user.firstName},\n\nYour password reset code is:\n\n    ${code}\n\n` +
+    `Hi ${user.firstName} (${user.login}),\n\nYour password reset code is:\n\n    ${code}\n\n` +
       'Enter it in the app along with your new password. It expires in 15 minutes.\n\n' +
       "If you didn't ask to reset your password, you can ignore this email. Your password won't change."
   );

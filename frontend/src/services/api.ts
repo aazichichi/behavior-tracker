@@ -80,10 +80,8 @@ export const apiService = {
   },
 
   addOrUpdateBehavior: async (behaviorData: any): Promise<Behavior> => {
-    
     const response = await API.post(`/students/${behaviorData.studentId}/behaviors`, behaviorData);
     return response.data;
-    
   },
 
   deleteBehavior: async (behaviorId: string): Promise<boolean> => {
@@ -104,6 +102,16 @@ export const apiService = {
 
   endSession: async (id: string, notes: string): Promise<any> => {
     const response = await API.patch(`/sessions/${id}`, { notes: notes, status: 'ended' });
+    return response.data;
+  },
+
+  forgotPassword: async (email: string): Promise<any> => {
+    const response = await API.post('/auth/forgot-password', {email: email});
+    return response.data;
+  },
+
+  resetPassword: async (email: string, code: string, password: string): Promise<any> => {
+    const response = await API.post('/auth/reset-password', { email: email, code: code, password: password});
     return response.data;
   },
 
